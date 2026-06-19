@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>顧客理解 & IS架電 FF設計</title>
+<style>
+:root {
+  --bg:#f8f7f4; --surface:#fff; --border:rgba(0,0,0,0.1); --border-mid:rgba(0,0,0,0.18);
+  --text:#1a1a1a; --sub:#5a5a5a; --muted:#8a8a8a;
+  --blue:#2563eb; --blue-bg:#eff6ff; --blue-text:#1d4ed8;
+  --green:#3b6d11; --green-bg:#eaf3de;
+  --amber:#92400e; --amber-bg:#fef3c7;
+  --purple:#534ab7; --purple-bg:#eeedfe;
+  --danger:#712b13; --danger-bg:#faece7;
+  --is:#be123c; --is-bg:#fff1f2;
+  --dot-hot:#d85a30; --dot-mid:#ba7517; --dot-def:#9ca3af;
+  --r:10px; --r-sm:6px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Yu Gothic UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.7;min-height:100vh}
+
+/* ヘッダー */
+.hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;gap:12px}
+.hdr h1{font-size:14px;font-weight:600;white-space:nowrap}
+.hdr-r{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.edit-hint{font-size:11px;color:var(--blue-text);background:var(--blue-bg);padding:3px 10px;border-radius:20px;white-space:nowrap;display:none}
+body.edit-mode .edit-hint{display:inline-block}
+.saved{font-size:11px;color:var(--green);background:var(--green-bg);padding:3px 10px;border-radius:20px;display:none}
+.saved.show{display:inline-block}
+.btn{font-size:12px;font-weight:500;padding:5px 14px;border-radius:20px;border:1px solid var(--border-mid);background:transparent;color:var(--sub);cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:5px}
+.btn.active,.btn-save{background:var(--text);color:#fff;border-color:var(--text)}
+.btn-save{display:none}
+.btn-save.visible{display:inline-flex;align-items:center;gap:5px}
+
+/* コンテナ */
+.wrap{max-width:940px;margin:0 auto;padding:24px 20px 60px}
+
+/* タブ */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px;position:sticky;top:57px;background:var(--bg);padding:10px 0 6px;z-index:90}
+.tab{font-size:12px;font-weight:500;padding:5px 14px;border-radius:20px;border:1px solid var(--border-mid);background:var(--surface);color:var(--sub);cursor:pointer;transition:all .15s;white-space:nowrap}
+.tab:hover{border-color:var(--blue);color:var(--blue)}
+.tab.active{background:var(--text);color:#fff;border-color:var(--text)}
+.panel{display:none}.panel.active{display:block}
+
+/* セグメント */
+.seg{display:inline-block;font-size:11px;font-weight:600;padding:3px 12px;border-radius:20px;margin-bottom:10px;letter-spacing:.02em}
+.s-e{background:var(--blue-bg);color:var(--blue-text)}
+.s-m{background:var(--green-bg);color:var(--green)}
+.s-h{background:var(--amber-bg);color:var(--amber)}
+.s-p{background:var(--purple-bg);color:var(--purple)}
+.s-i{background:var(--is-bg);color:var(--is)}
+
+.sec{font-size:16px;font-weight:600;margin-bottom:16px}
+
+/* タイムライン */
+.tl{position:relative;padding-left:24px;margin-bottom:18px}
+.tl::before{content:'';position:absolute;left:6px;top:8px;bottom:8px;width:1px;background:var(--border-mid)}
+.tl-item{position:relative;margin-bottom:18px}
+.dot{position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-def);border:2px solid var(--bg)}
+.dot.hot{background:var(--dot-hot)}.dot.mid{background:var(--dot-mid)}
+.tl-h{font-size:13px;font-weight:600;margin-bottom:3px}
+.tl-b{font-size:12px;color:var(--sub);line-height:1.65}
+.trigger{display:inline-block;font-size:11px;margin-top:6px;padding:3px 10px;border-radius:5px;background:#f1f0ed;color:var(--muted);border-left:2px solid var(--dot-mid)}
+
+/* インサイト */
+.info{background:var(--blue-bg);border-left:3px solid var(--blue);border-radius:0 var(--r-sm) var(--r-sm) 0;padding:11px 15px;margin:14px 0;font-size:12px;color:var(--sub);line-height:1.65}
+.info strong{color:var(--text);font-weight:600}
+.warn{background:var(--danger-bg);border-left:3px solid #993c1d;border-radius:0 var(--r-sm) var(--r-sm) 0;padding:11px 15px;margin:14px 0;font-size:12px;color:var(--danger);line-height:1.65}
+.warn strong{color:#4a1b0c;font-weight:600}
+.caution{background:#fefce8;border-left:3px solid #ca8a04;border-radius:0 var(--r-sm) var(--r-sm) 0;padding:11px 15px;margin:14px 0;font-size:12px;color:#854d0e;line-height:1.65}
+.caution strong{color:#713f12;font-weight:600}
+
+/* タグ */
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.tag{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:500}
+.tag.neg{background:var(--danger-bg);color:var(--danger)}
+.tag.pos{background:var(--green-bg);color:var(--green)}
+.tag.neu{background:var(--purple-bg);color:var(--purple)}
+
+/* 表面vs本質 */
+.vs{display:grid;grid-template-columns:1fr 28px 1fr;gap:6px;align-items:center;margin:12px 0 18px}
+.vs-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;line-height:1.6;box-shadow:var(--shadow)}
+.vs-box .vt{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.arr{text-align:center;font-size:18px;color:var(--muted)}
+
+/* カード */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:11px;margin:11px 0 18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:13px 15px;box-shadow:var(--shadow)}
+.card h4{font-size:13px;font-weight:600;margin-bottom:5px}
+.card p{font-size:12px;color:var(--sub);line-height:1.65}
+
+/* 高校生サブタブ */
+.subtabs{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 16px}
+.stab{font-size:11px;padding:4px 12px;border-radius:20px;border:1px solid var(--border-mid);background:transparent;color:var(--sub);cursor:pointer;transition:all .15s}
+.stab.active{background:var(--amber-bg);color:var(--amber);border-color:var(--amber)}
+.spanel{display:none}.spanel.active{display:block}
+
+/* FF */
+.ff-step{margin-bottom:20px}
+.ff-hd{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.ff-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--text);color:#fff;font-size:11px;font-weight:700;flex-shrink:0}
+.ff-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:13px 15px;margin-bottom:9px;box-shadow:var(--shadow)}
+.ff-q{font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;line-height:1.55}
+.ff-int{font-size:12px;color:var(--sub);line-height:1.65}
+.ff-int .lbl{font-weight:600;color:var(--text);margin-right:3px}
+.ff-ex{margin-top:8px;background:#f6f5f2;border-radius:var(--r-sm);padding:8px 12px;font-size:11px;color:var(--sub);line-height:1.6;border-left:2px solid var(--dot-mid)}
+.ff-ex b{color:var(--text);font-weight:600}
+
+/* インサイト仮説カード（3段構造） */
+.hyp-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:11px;box-shadow:var(--shadow)}
+.hyp-trigger{font-size:12px;font-weight:600;color:var(--text);margin-bottom:6px}
+.hyp-trigger span{display:inline-block;background:#f1f0ed;border-radius:4px;padding:1px 8px;font-size:11px;color:var(--muted);margin-left:6px;font-weight:400}
+.hyp-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.hyp-a{background:var(--blue-bg);border-radius:var(--r-sm);padding:8px 11px;font-size:11px;color:var(--blue-text);line-height:1.55}
+.hyp-b{background:var(--amber-bg);border-radius:var(--r-sm);padding:8px 11px;font-size:11px;color:var(--amber);line-height:1.55}
+.hyp-a strong,.hyp-b strong{display:block;font-size:10px;font-weight:700;letter-spacing:.04em;margin-bottom:3px;text-transform:uppercase;opacity:.7}
+.hyp-q{background:#f6f5f2;border-radius:var(--r-sm);padding:8px 11px;font-size:11px;color:var(--sub);line-height:1.55;border-left:2px solid var(--blue)}
+.hyp-q b{color:var(--text);font-weight:600}
+
+hr{border:none;border-top:1px solid var(--border);margin:18px 0}
+
+/* 編集モード */
+body.edit-mode [contenteditable="true"]{outline:none;border-radius:4px;padding:2px 4px;margin:-2px -4px;background:rgba(37,99,235,.04);border:1px dashed rgba(37,99,235,.3);cursor:text;transition:background .1s,border .1s}
+body.edit-mode [contenteditable="true"]:focus{background:rgba(37,99,235,.07);border-color:var(--blue);box-shadow:0 0 0 2px rgba(37,99,235,.12)}
+body.edit-mode [contenteditable="true"]:hover:not(:focus){background:rgba(37,99,235,.04);border-color:rgba(37,99,235,.25)}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <h1>顧客理解 &amp; IS架電 ファクトファインディング設計</h1>
+  <div class="hdr-r">
+    <span class="edit-hint">クリックして編集できます</span>
+    <span class="saved" id="savedBadge">✓ 保存しました</span>
+    <button class="btn" id="editToggle" onclick="toggleEdit()">✏️ 編集</button>
+    <button class="btn btn-save" id="saveBtn" onclick="saveAll()">💾 保存</button>
+  </div>
+</div>
+
+<div class="wrap">
+<div class="tabs">
+  <button class="tab active" onclick="showTab('elem',this)">小1〜4</button>
+  <button class="tab" onclick="showTab('mid',this)">小5〜6</button>
+  <button class="tab" onclick="showTab('jhs',this)">中学生</button>
+  <button class="tab" onclick="showTab('hs',this)">高校生</button>
+  <button class="tab" onclick="showTab('special',this)">横断ニーズ</button>
+  <button class="tab" onclick="showTab('insight',this)">インサイト仮説集</button>
+  <button class="tab" onclick="showTab('ff',this)">IS架電 設計</button>
+</div>
+
+<!-- ===== 小1〜4 ===== -->
+<div class="panel active" id="tab-elem">
+  <span class="seg s-e" contenteditable="true">小1〜小4 / 低学年</span>
+  <div class="sec" contenteditable="true">学習習慣・基礎定着のニーズ</div>
+  <div class="tl">
+    <div class="tl-item">
+      <div class="dot hot"></div>
+      <div class="tl-h" contenteditable="true">① 入学直後〜小2「思ったより宿題をやらない」</div>
+      <div class="tl-b" contenteditable="true">小学校入学後、初めて「家でやること」が生まれる。親が隣に座って教えようとするが毎日続かない。共働き家庭は「見てあげられない」という罪悪感も重なり、じわじわと不安が積み上がっていく。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：宿題未提出・先生からの連絡帳・子どもが「わからない」と言う</span>
+    </div>
+    <div class="tl-item">
+      <div class="dot mid"></div>
+      <div class="tl-h" contenteditable="true">② 小2〜3「テストで初めて満点が取れなかった」</div>
+      <div class="tl-b" contenteditable="true">低学年のうちは100点が当たり前だったのに、繰り上がり・かけ算・文章題で初めてミスが出始める。ママ友の「うちは塾に入れた」という一言が引き金になって焦りが表面化する。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：単元テストの点数・保護者会でのママ友情報</span>
+    </div>
+    <div class="tl-item">
+      <div class="dot mid"></div>
+      <div class="tl-h" contenteditable="true">③ 小3〜4「文章題・読解でつまずく」</div>
+      <div class="tl-b" contenteditable="true">算数の文章題・国語の読解問題が登場。「正解はわかっているのに書けない」状態になって初めて「何か対策しなければ」と本格的に行動に移る。通知表の「もう少し」が複数科目に広がったタイミングが多い。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：学校の個人面談・通知表・子ども自身が「学校行きたくない」と言う</span>
+    </div>
+  </div>
+  <div class="info"><strong contenteditable="true">問い合わせ直前の保護者の頭の中：</strong><span contenteditable="true">「自分が教えると喧嘩になる」「でも塾はまだ早いかな」「でも周りはもう行ってる」という迷いが続いたあと、何かの出来事がきっかけでWeb検索→資料請求という行動をとる。架電時点では「まだ情報収集段階」という認識でいることが多い。</span></div>
+  <div class="tags">
+    <span class="tag neg" contenteditable="true">罪悪感（見てあげられない）</span>
+    <span class="tag neg" contenteditable="true">焦り（周りとの比較）</span>
+    <span class="tag neu" contenteditable="true">様子見（まだ早いかな）</span>
+    <span class="tag pos" contenteditable="true">期待（習慣さえつけば変わる）</span>
+  </div>
+  <div class="vs">
+    <div class="vs-box"><div class="vt" contenteditable="true">言葉にすること（表面）</div><div contenteditable="true">「学習習慣をつけてほしい」<br>「テストの点数を上げたい」<br>「宿題をちゃんとやらせたい」</div></div>
+    <div class="arr">→</div>
+    <div class="vs-box"><div class="vt" contenteditable="true">本当に求めていること（本質）</div><div contenteditable="true">「自分の代わりに見てくれる存在がほしい」<br>「親子関係を勉強で壊したくない」<br>「将来の選択肢を狭めたくない」</div></div>
+  </div>
+</div>
+
+<!-- ===== 小5〜6 ===== -->
+<div class="panel" id="tab-mid">
+  <span class="seg s-m" contenteditable="true">小5〜小6 / 高学年</span>
+  <div class="sec" contenteditable="true">受験か補習か——意思決定の分岐点にいる時期</div>
+  <div class="tl">
+    <div class="tl-item">
+      <div class="dot hot"></div>
+      <div class="tl-h" contenteditable="true">① 小3末〜小4「周りが塾に行き始めた」（受験層）</div>
+      <div class="tl-b" contenteditable="true">中学受験を目指す家庭では小3の2月（新小4）からの入塾が業界スタンダード。同じクラスの子が進学塾に入ったというママ友情報が引き金になり、子ども本人はまだ受験を意識していないまま親が焦って問い合わせる。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：ママ友の一言・SNSの受験体験談・学校の先生から「そろそろ」の一言</span>
+    </div>
+    <div class="tl-item">
+      <div class="dot hot"></div>
+      <div class="tl-h" contenteditable="true">② 小4〜5「受験させるかどうかで夫婦の意見が割れている」</div>
+      <div class="tl-b" contenteditable="true">「受験させるべきか地元中学でいいのか」を何度も夫婦で話し合っている。親自身の受験経験・費用・子どもの意思の3つが絡み合い、結論が出ないまま情報収集として問い合わせてくるケースが多い。まだ「決めた」ではなく「迷っている」状態。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：中学校説明会・オープンキャンパス・夫婦会議で結論が出ない</span>
+    </div>
+    <div class="tl-item">
+      <div class="dot mid"></div>
+      <div class="tl-h" contenteditable="true">③ 小5「算数・理科についていけなくなった」（非受験層）</div>
+      <div class="tl-b" contenteditable="true">小数・分数・割合など小5の算数は急激に難易度が上がる。これまで何とかなっていた子でも授業についていけなくなり「やっぱり塾に行かせよう」と決断する。受験ではなく補習目的の入塾が多い。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：通知表オール「3」が崩れる・子どもが「学校がつまらない」と言いはじめる</span>
+    </div>
+  </div>
+  <div class="info"><strong contenteditable="true">受験層の保護者が抱える複雑な感情：</strong><span contenteditable="true">「やらせたいが子どもが嫌がったら？」「費用が月5〜10万かかる」「自分も勉強を一緒に見なきゃいけないのか」「失敗したとき子どもを傷つけないか」——これらの不安が意思決定を遅らせる。架電時点では「比較検討のための情報収集」と認識している場合が多い。</span></div>
+  <div class="cards">
+    <div class="card"><h4 contenteditable="true">受験層の本質ニーズ</h4><p contenteditable="true">「子どもに後悔させたくない」<br>「親の判断ミスで可能性を潰したくない」<br>「同レベルの子と切磋琢磨させたい」<br>「中高一貫で大学受験を楽にしたい」</p></div>
+    <div class="card"><h4 contenteditable="true">非受験・補習層の本質ニーズ</h4><p contenteditable="true">「中学に入る前に自信を取り戻させたい」<br>「先生との相性が合う環境を探したい」<br>「親が教えると関係が壊れる」<br>「週1〜2回でもいいから習慣をつけたい」</p></div>
+  </div>
+</div>
+
+<!-- ===== 中学生 ===== -->
+<div class="panel" id="tab-jhs">
+  <span class="seg s-h" contenteditable="true">中1〜中3 / 中学生</span>
+  <div class="sec" contenteditable="true">「まだ大丈夫」から「もう間に合わないかも」への転換期</div>
+  <div class="tl">
+    <div class="tl-item">
+      <div class="dot mid"></div>
+      <div class="tl-h" contenteditable="true">① 中1「部活が始まって勉強時間がゼロになった」</div>
+      <div class="tl-b" contenteditable="true">小学校の時は何とかなっていたが、部活・友人関係・スマホが一気に登場し学習時間が激減。最初の定期テストで想定外の点数をとって初めて「これはまずい」と気づく。この時点ではまだ「本人がやる気になれば大丈夫」と楽観視する保護者も多い。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：中1最初の定期テスト・三者面談での担任の発言</span>
+    </div>
+    <div class="tl-item">
+      <div class="dot hot"></div>
+      <div class="tl-h" contenteditable="true">② 中2「成績が下がり続けている」</div>
+      <div class="tl-b" contenteditable="true">英語・数学は積み上げ教科のため中2で「取り戻せないかも」という本格的な危機感が生まれる。「今からでも間に合うのか」という不安と共に問い合わせてくる。この時期は焦りが一番強く、背中を押されると決断しやすい。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：模試の偏差値・担任から「塾を検討してください」という発言</span>
+    </div>
+    <div class="tl-item">
+      <div class="dot hot"></div>
+      <div class="tl-h" contenteditable="true">③ 中3「受験まで1年を切った」</div>
+      <div class="tl-b" contenteditable="true">夏の三者面談で志望校の現実を突きつけられる。「今の成績では難しい」という言葉をきっかけに緊急問い合わせするケースが多い。費用より「確実に成績が上がる実績」を最優先に求める。藁にもすがる状態。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：三者面談・受験説明会・模試D判定・友人が塾に通い始めた</span>
+    </div>
+  </div>
+  <div class="info"><strong contenteditable="true">英検ニーズの気づき方：</strong><span contenteditable="true">高校入試で英検3級・準2級が内申点に加算される制度を、学校の入試説明会で初めて知るケースが多い。「早く言ってくれれば対策できたのに」という後悔から問い合わせてくるため緊急感が強い。架電時には「試験日まで何ヶ月あるか」をまず確認することが重要。</span></div>
+  <div class="cards">
+    <div class="card"><h4 contenteditable="true">保護者の感情変化（時系列）</h4><p contenteditable="true">中1：「まだ様子見」<br>→ 中2：「そろそろ動かないと」<br>→ 中3前半：「焦り・後悔・自責」<br>→ 中3後半：「藁にもすがる状態」<br><br>この段階によって訴求すべきポイントが全く異なる。</p></div>
+    <div class="card"><h4 contenteditable="true">部活との両立ニーズの背景</h4><p contenteditable="true">「部活を辞めさせたくない（子ども自身が続けたい・体力面）」と「勉強の遅れが怖い」の板挟み。オンライン塾への需要は「移動時間ゼロ」「練習後でも受講できる」が決め手。時間の問題であり、やる気の問題でもある。</p></div>
+  </div>
+</div>
+
+<!-- ===== 高校生 ===== -->
+<div class="panel" id="tab-hs">
+  <span class="seg s-h" contenteditable="true">高1〜高3 / 高校生</span>
+  <div class="sec" contenteditable="true">大学受験の多様化と受験学年特有の緊急性</div>
+
+  <!-- サブタブ -->
+  <div class="subtabs">
+    <button class="stab active" onclick="showSub('hs-all',this)">全学年共通</button>
+    <button class="stab" onclick="showSub('hs-1',this)">高1〜高2</button>
+    <button class="stab" onclick="showSub('hs-3',this)">高3特有</button>
+  </div>
+
+  <!-- 全学年共通 -->
+  <div class="spanel active" id="tab-hs-all">
+    <div class="tl">
+      <div class="tl-item">
+        <div class="dot mid"></div>
+        <div class="tl-h" contenteditable="true">① 「学校の授業だけでは追いつかなくなってきた」</div>
+        <div class="tl-b" contenteditable="true">高校に入って急激に上がる学習難易度。特に数学・英語・理科は中学との落差が大きく、「授業はわかるけど問題が解けない」「予習なしでは全く追いつかない」という状態になって問い合わせてくる。学年を問わず発生する最もベーシックなニーズ。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：定期テストで赤点・平均点以下が複数科目・模試の偏差値が思ったより低い</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot mid" style="position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-mid);border:2px solid var(--bg)"></div>
+        <div class="tl-h" contenteditable="true">② 「英検を取らなきゃいけないと気づいた」（全学年）</div>
+        <div class="tl-b" contenteditable="true">高校入学後〜受験直前まで、あらゆるタイミングで発生する。高1〜2では「内申に使える」「大学受験で有利になる」という長期視点から。高3では「出願条件に英検が必要だとわかった」という緊急型が多い。高校入学時に学校から「英検を取ってください」と言われたが動けていなかったという層も多い。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：学校配布物・担任からの一言・志望大学の募集要項確認</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot hot" style="position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-hot);border:2px solid var(--bg)"></div>
+        <div class="tl-h" contenteditable="true">③ 「子どもが自分から相談してきた」</div>
+        <div class="tl-b" contenteditable="true">中学と違い、高校生は本人が危機感を持つことで保護者が動くケースが増える。「周りがみんな塾に行ってる」「このままじゃ第一志望に受からない」と子ども自身が口にしたことで、保護者が問い合わせる。子ども本人がやる気になっているため、アポが取れると面談でも成約しやすい。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：子ども本人からの「塾行きたい」という発言・友人の塾通いを目の当たりにした</span>
+      </div>
+    </div>
+    <div class="info"><strong contenteditable="true">高校生全般の保護者心理：</strong><span contenteditable="true">「本人がやる気あるなら応援したい」というスタンスが多い。費用の許容度は中学生より高め（年間40〜100万を覚悟している保護者も多い）。ただし「どの塾が実績あるか」「個別と集団どちらが合っているか」という情報格差が大きく、比較検討に時間をかける傾向がある。</span></div>
+  </div>
+
+  <!-- 高1〜2 -->
+  <div class="spanel" id="tab-hs-1">
+    <div class="tl">
+      <div class="tl-item">
+        <div class="dot mid"></div>
+        <div class="tl-h" contenteditable="true">① 高1「総合型選抜の存在を知り、今から準備しようと思った」</div>
+        <div class="tl-b" contenteditable="true">高校入学後の保護者説明会や担任から「総合型選抜（旧AO入試）」という言葉を聞く。「学力だけじゃない入試がある」とわかるが何をすればいいか全くわからない。「早めに動いたほうがいい」という危機感から問い合わせる。この段階での問い合わせは比較的余裕がある。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：高校の保護者説明会・担任との面談・先輩の合格体験談</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot hot" style="position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-hot);border:2px solid var(--bg)"></div>
+        <div class="tl-h" contenteditable="true">② 高2「模試の結果を見て焦り始めた」</div>
+        <div class="tl-b" contenteditable="true">全国模試の結果で志望校との差を初めて数値で突きつけられる。「このペースでは間に合わない」という危機感が生まれ、行動に移る。「高3になってからでは遅い」という周囲の声も後押しになる。一般・総合型どちらの選択肢も検討中という状態が多い。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：全国模試のD・E判定・志望校の合格最低点との差</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot mid" style="position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-mid);border:2px solid var(--bg)"></div>
+        <div class="tl-h" contenteditable="true">③ 高1〜2「評定平均を上げておきたい」</div>
+        <div class="tl-b" contenteditable="true">総合型・学校推薦型では評定平均が出願条件になることが多い。「今のうちに内申を固めておきたい」という先手型の問い合わせ。緊急性は低いが、志望校・方向性が明確な層なので面談での話が進みやすい。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：進路指導での担任の発言・志望大学の出願条件確認</span>
+      </div>
+    </div>
+    <div class="info"><strong contenteditable="true">高1〜2の保護者心理：</strong><span contenteditable="true">まだ受験まで時間があるため「焦っているわけではないが、早めに動いておきたい」という温度感。「どの入試方式が向いているか」「一般か総合型か」という判断もまだついていない場合が多い。比較検討に時間をかけるため、体験授業への誘導が最も自然。</span></div>
+  </div>
+
+  <!-- 高3特有 -->
+  <div class="spanel" id="tab-hs-3">
+    <div class="tl">
+      <div class="tl-item">
+        <div class="dot hot"></div>
+        <div class="tl-h" contenteditable="true">① 「模試でD・E判定が続いている。今から巻き返したい」</div>
+        <div class="tl-b" contenteditable="true">高3になって本格的に受験意識が高まり、模試結果の現実と志望校のギャップに直面する。夏〜秋にかけて「このままでは浪人する」という恐怖が最大化する。費用より「確実に上がる」実績を求め、スピードを最優先にする。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：夏の模試D判定・共通テスト模試で目標点に届かない</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot hot" style="position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-hot);border:2px solid var(--bg)"></div>
+        <div class="tl-h" contenteditable="true">② 「英検が出願条件に必要とわかった・間に合わせたい」</div>
+        <div class="tl-b" contenteditable="true">志望大学の募集要項確認や担任の指摘で英検が出願条件と判明。試験日程を逆算すると「今から申し込まないと間に合わない」という緊急状態。英検対策と受験勉強の両立を考えており、個別対応を求めることが多い。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：志望大学の募集要項・担任から「英検取っておかないと」</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot hot" style="position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-hot);border:2px solid var(--bg)"></div>
+        <div class="tl-h" contenteditable="true">③ 「総合型で出願したい・書類と面接の対策をしたい」</div>
+        <div class="tl-b" contenteditable="true">夏〜秋の総合型出願に向けて、志望理由書・小論文・面接の対策が急務になる。「学校だけでは対策が足りない」「添削をしてくれる人がいない」という状態で問い合わせる。出願締切が近いため時間的プレッシャーが強く、スピード感を求める。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：出願締切の確認・学校の担任から「もう少し志望理由書を練って」</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot mid" style="position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-mid);border:2px solid var(--bg)"></div>
+        <div class="tl-h" contenteditable="true">④ 「苦手科目だけ集中的に伸ばしたい」</div>
+        <div class="tl-b" contenteditable="true">全科目の対策は他の手段（参考書・映像授業）で行いつつ、1〜2科目だけ伸びていない弱点に個別で対応してほしいというニーズ。コストを抑えつつピンポイントで使いたいという意図。週1〜2コマから始めたいという要望が多い。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：模試の科目別成績・「数学だけあと20点取れれば届く」という計算</span>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot mid" style="position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--dot-mid);border:2px solid var(--bg)"></div>
+        <div class="tl-h" contenteditable="true">⑤ 「浪人回避のために今できることをしたい」</div>
+        <div class="tl-b" contenteditable="true">秋〜冬、受験本番まで数ヶ月になり「どうしても現役で受かりたい」という心理が最高潮に達する。「今からでも間に合いますか？」という問い合わせが多く、ISとしてはまず「間に合う」という安心感を与えることが最初の仕事になる。</div>
+        <span class="trigger" contenteditable="true">気づきのきっかけ：秋の模試・共通テスト直前・受験本番まで残り3ヶ月を切った</span>
+      </div>
+    </div>
+    <div class="info"><strong contenteditable="true">高3特有の保護者心理：</strong><span contenteditable="true">「今さら塾を変えることへの迷い」と「このままでは間に合わない」の葛藤。費用の許容度が一番高い時期（合格のためなら払う）。「比較検討している時間はない」という緊急感から、1回の電話でアポが取れることが多い。子ども本人も一緒に電話口に出てくるケースがある。</span></div>
+    <div class="caution"><strong contenteditable="true">注意：高3は「何が理由で問い合わせたか」の確認が最重要。</strong><span contenteditable="true">英検・総合型・一般対策・苦手科目補強・浪人回避など複数のニーズが混在していることがある。最初の「きっかけ」を丁寧に聞かないと、的外れな提案になりやすい。</span></div>
+  </div>
+</div>
+
+<!-- ===== 横断ニーズ ===== -->
+<div class="panel" id="tab-special">
+  <span class="seg s-p" contenteditable="true">横断ニーズ</span>
+  <div class="sec" contenteditable="true">発達・学習障害対応ニーズの気づきの経緯</div>
+  <div class="tl">
+    <div class="tl-item">
+      <div class="dot hot"></div>
+      <div class="tl-h" contenteditable="true">① 就学前〜小1「学校から指摘を受ける」</div>
+      <div class="tl-b" contenteditable="true">「集中力が続かない」「字を書くのが著しく遅い」「読み間違いが多い」などを担任・支援コーディネーターから指摘される。保護者はショックを受けると同時に「どこに相談すればいいかわからない」状態になる。問い合わせの段階で、すでに何度か傷ついている可能性が高い。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：担任からの個人面談・学校からの書面・医療機関での診断</span>
+    </div>
+    <div class="tl-item">
+      <div class="dot hot"></div>
+      <div class="tl-h" contenteditable="true">② 診断後「普通の塾に断られた経験がある」</div>
+      <div class="tl-b" contenteditable="true">発達・学習障害の診断を持つ子は、一般の集団塾に「対応できない」と断られるケースが多い。複数の塾に断られた後、「この子を受け入れてくれる塾を探している」という切実なニーズで問い合わせてくる。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：他塾での断り経験・「発達障害 個別指導 塾」でのネット検索</span>
+    </div>
+    <div class="tl-item">
+      <div class="dot mid"></div>
+      <div class="tl-h" contenteditable="true">③ グレーゾーン「診断はないがどこか合っていない気がする」</div>
+      <div class="tl-b" contenteditable="true">正式な診断はないが「なぜかこの子だけ同じように教えてもわからない」と感じている保護者も多い。「うちの子に合った教え方をしてくれる先生を探している」というニーズの裏には発達特性への対応を求めている場合がある。</div>
+      <span class="trigger" contenteditable="true">気づきのきっかけ：通知表の「もう少し」が多科目にわたる・本人が「学校に行きたくない」</span>
+    </div>
+  </div>
+  <div class="info"><strong contenteditable="true">この層が最も重視すること：</strong><span contenteditable="true">「理解してくれる先生かどうか」「安全な場所か」。学力向上より先に「この塾なら我が子を受け入れてくれるか」を見ている。断られた経験があるため、架電時に少しでも「うちは難しい」というニュアンスを感じると一瞬で心が閉じる。最初の声かけが全てを決める。</span></div>
+</div>
+
+<!-- ===== インサイト仮説集 ===== -->
+<div class="panel" id="tab-insight">
+  <span class="seg s-i" contenteditable="true">インサイト仮説集</span>
+  <div class="sec" contenteditable="true">保護者の言葉から「本音」を読む</div>
+  <div class="info"><strong contenteditable="true">このページの使い方：</strong><span contenteditable="true">「保護者が言った言葉」をきっかけに、考えられるインサイト仮説AとBを持っておく。どちらかに決めつけず、仮説を持った上で「確認の質問」で見極める。当てに行くのではなく、仮説を検証するために聞く——この姿勢が「そうなんですよ」を生む。</span></div>
+  <div class="caution"><strong contenteditable="true">⚠️ 決めつけ禁止：</strong><span contenteditable="true">この仮説はあくまでも「よくあるパターン」。保護者によって全く異なる背景がある。仮説を持ちすぎて先に答えを言いに行くと、相手は「決めつけられた」と感じて心が閉じる。仮説は「聞く準備」のためにあり、「答えを押しつける」ためにあるのではない。</span></div>
+
+  <div class="hyp-card">
+    <div class="hyp-trigger" contenteditable="true">「学習習慣がついていなくて」<span>よくある言葉</span></div>
+    <div class="hyp-row">
+      <div class="hyp-a"><strong>仮説 A</strong><span contenteditable="true">自分が教えようとして喧嘩になっている。「外の大人に任せたい」が本音。</span></div>
+      <div class="hyp-b"><strong>仮説 B</strong><span contenteditable="true">子ども自身に学習意欲がなく、動機づけをどうすればいいかわからない状態。</span></div>
+    </div>
+    <div class="hyp-q"><b contenteditable="true">見極め質問：</b><span contenteditable="true">「今、ご自宅では誰かが一緒に見ているんですか？」→「私が見ようとすると喧嘩になって」ならA。「全然机に向かわなくて」ならB。</span></div>
+  </div>
+
+  <div class="hyp-card">
+    <div class="hyp-trigger" contenteditable="true">「テストの点数が下がってきて」<span>よくある言葉</span></div>
+    <div class="hyp-row">
+      <div class="hyp-a"><strong>仮説 A</strong><span contenteditable="true">ある特定の単元でつまずいて、そこから積み上げが崩れている（穴あき型）。</span></div>
+      <div class="hyp-b"><strong>仮説 B</strong><span contenteditable="true">勉強時間そのものが減っている（部活・ゲーム・SNS）。中身より時間の問題。</span></div>
+    </div>
+    <div class="hyp-q"><b contenteditable="true">見極め質問：</b><span contenteditable="true">「どのあたりから点数が変わってきた感じですか？」→特定の単元（分数・文字式・英語の文法）が出たらA。「最近全体的に」「部活が始まってから」ならB。</span></div>
+  </div>
+
+  <div class="hyp-card">
+    <div class="hyp-trigger" contenteditable="true">「中学受験を考えていて」<span>よくある言葉</span></div>
+    <div class="hyp-row">
+      <div class="hyp-a"><strong>仮説 A</strong><span contenteditable="true">受験させること自体はほぼ決定。あとはどの塾が合うかを探している段階。</span></div>
+      <div class="hyp-b"><strong>仮説 B</strong><span contenteditable="true">まだ迷っている。夫婦間・子どもとの意見がまとまっていない。情報収集が目的。</span></div>
+    </div>
+    <div class="hyp-q"><b contenteditable="true">見極め質問：</b><span contenteditable="true">「受験はもう決まっている感じですか？それともまだ検討中ですか？」→直接聞いて問題ない。Aなら具体的な塾選びの話に進む。Bなら体験授業を「判断材料として」誘導する。</span></div>
+  </div>
+
+  <div class="hyp-card">
+    <div class="hyp-trigger" contenteditable="true">「英検を取らせたくて」<span>よくある言葉</span></div>
+    <div class="hyp-row">
+      <div class="hyp-a"><strong>仮説 A</strong><span contenteditable="true">受験（高校・大学）の出願条件や内申加点のため。締切が決まっており緊急性が高い。</span></div>
+      <div class="hyp-b"><strong>仮説 B</strong><span contenteditable="true">将来の英語力として身につけてほしい。緊急性は低く、長期で考えている。</span></div>
+    </div>
+    <div class="hyp-q"><b contenteditable="true">見極め質問：</b><span contenteditable="true">「何かの受験に使う予定で考えてらっしゃいますか？それとも英語力として身につけてほしいという感じですか？」→Aなら試験日程を確認して緊急感を共有する。Bなら英語学習全体の話に広げる。</span></div>
+  </div>
+
+  <div class="hyp-card">
+    <div class="hyp-trigger" contenteditable="true">「総合型選抜を考えていて」<span>よくある言葉</span></div>
+    <div class="hyp-row">
+      <div class="hyp-a"><strong>仮説 A</strong><span contenteditable="true">一般選抜では届かない志望校を総合型で狙いたい。「逃げ道」として考えている側面がある。</span></div>
+      <div class="hyp-b"><strong>仮説 B</strong><span contenteditable="true">子どもの強みや個性を活かした入試を積極的に選んでいる。活動実績・志望が明確。</span></div>
+    </div>
+    <div class="hyp-q"><b contenteditable="true">見極め質問：</b><span contenteditable="true">「もともと総合型でいこうと決めていた感じですか？それとも一般も並行して考えている感じですか？」→Aなら「一般との両立」という視点を提案の軸にする。Bなら総合型専用の深い準備の話をする。</span></div>
+  </div>
+
+  <div class="hyp-card">
+    <div class="hyp-trigger" contenteditable="true">「発達障害があって対応できる先生を探していて」<span>特別ニーズ</span></div>
+    <div class="hyp-row">
+      <div class="hyp-a"><strong>仮説 A</strong><span contenteditable="true">すでに複数の塾に断られており、「受け入れてもらえるか」をまず確認したい状態。</span></div>
+      <div class="hyp-b"><strong>仮説 B</strong><span contenteditable="true">初めて塾を探している段階。まだ傷ついていないが、「うちの子に合うか不安」という段階。</span></div>
+    </div>
+    <div class="hyp-q"><b contenteditable="true">見極め質問：</b><span contenteditable="true">「これまでに塾など試されたことはありますか？」→Aなら「どんな状況で合わなかったか」を丁寧に聞く。Bなら「どんな点が心配ですか？」と不安を先に聞いてから安心感を提供する。</span></div>
+  </div>
+</div>
+
+<!-- ===== IS架電 FF設計 ===== -->
+<div class="panel" id="tab-ff">
+  <span class="seg s-i" contenteditable="true">IS架電専用 — ファクトファインディング設計</span>
+  <div class="sec" contenteditable="true">スクリプト構造に沿った「本音の引き出し方」</div>
+  <div class="info"><strong contenteditable="true">前提：</strong><span contenteditable="true">保護者はすでに資料請求・Webフォーム送信という行動をとっており「比較検討中」または「情報収集中」という認識でいる。架電時の警戒感は高い。STEP2（内的理由の特定）こそが全ての起点で、ここで本音を引き出せるかどうかがアポ率を決める。ISのゴールは面談・体験授業への誘導であり、学習の答えを電話で出すことではない。</span></div>
+
+  <div class="ff-step">
+    <div class="ff-hd"><span class="ff-num">1</span><span contenteditable="true">STEP2入口 — 「きっかけ」で警戒を解く</span></div>
+    <div class="ff-card">
+      <div class="ff-q" contenteditable="true">「お子様は〇年生でよろしかったでしょうか。ありがとうございます。今回、塾などをいろいろ調べようと思われたきっかけをお伺いしてもよろしいですか？」</div>
+      <div class="ff-int"><span class="lbl">意図：</span><span contenteditable="true">「なぜ問い合わせたのか」を直接聞かずに「きっかけ」という言葉でハードルを下げる。「広告で見た」という表面回答を防ぎ、学習面の実態を引き出す。インサイト仮説集で仮説を立てた上でこの質問に入ると、相手の言葉がより深く聞こえる。</span></div>
+    </div>
+    <div class="ff-card">
+      <div class="ff-q" contenteditable="true">（答えが返ってきたら）「〇〇といった感じですね。——それが気になりはじめたのは、いつ頃からですか？」</div>
+      <div class="ff-int"><span class="lbl">意図：</span><span contenteditable="true">「いつから」を聞くことで不安の深さ・緊急度・背景が出てくる。「最近急に」→緊急性高。「ずっと気になってたけど」→何がきっかけで動いたかを次に聞く。</span></div>
+      <div class="ff-ex"><b>まとめ返しの例（小林さん型）：</b><span contenteditable="true">「じゃあちょっと、今の環境のままだとちょっと不安もあるなというところですかね？」→「そうなんですよ…」——このやり取りを引き出せるかがアポ率の分岐点。</span></div>
+    </div>
+  </div>
+
+  <div class="ff-step">
+    <div class="ff-hd"><span class="ff-num">2</span><span contenteditable="true">悩みの「深さ」を掘る — 本質ニーズへ</span></div>
+    <div class="ff-card">
+      <div class="ff-q" contenteditable="true">「今、ご自宅では勉強をどんなふうに進めていますか？（保護者様が一緒に見ているのか、お子さん一人でやっているのか）」</div>
+      <div class="ff-int"><span class="lbl">意図：</span><span contenteditable="true">「親が教えている」→親子の摩擦が生まれている可能性。「一人でやっている」→放置か自立かの確認。どちらの回答でも「お子様に合わせたオーダーメイド」の必要性の説明に接続できる。</span></div>
+      <div class="ff-ex"><b>よくある回答：</b><span contenteditable="true">「私が見ようとすると喧嘩になっちゃって…」→これが出たら保護者自身が「外の先生が必要」という文脈を作ってくれる。</span></div>
+    </div>
+    <div class="ff-card">
+      <div class="ff-q" contenteditable="true">「以前に塾や家庭教師など、何か試されたことはありましたか？」</div>
+      <div class="ff-int"><span class="lbl">意図：</span><span contenteditable="true">過去の失敗体験の有無を確認。「断られた」「合わなかった」「続かなかった」などの経験が出たら、その理由を深掘りすることでトライとの差別化ポイントが生まれる。発達・学習障害層では「断られた経験」が強い負の感情を持って語られるため、聞く姿勢と声のトーンに特に注意する。</span></div>
+    </div>
+    <div class="ff-card">
+      <div class="ff-q" contenteditable="true">「〇〇（前の回答）が変わったとして、お子さんにとって一番うれしいのってどんな姿ですかね？」</div>
+      <div class="ff-int"><span class="lbl">意図：</span><span contenteditable="true">「テストで80点」より「自分から机に向かう姿」「自信を持って手を挙げる姿」という感情的なゴールを引き出す。「どんな姿ですかね？」と語尾を軽くすることで重くならずに答えてもらえる。この答えを体験授業・面談への誘導の根拠として使う。</span></div>
+    </div>
+  </div>
+
+  <div class="ff-step">
+    <div class="ff-hd"><span class="ff-num">3</span><span contenteditable="true">比較軸を確認してから説明に入る — STEP3の個別化</span></div>
+    <div class="ff-card">
+      <div class="ff-q" contenteditable="true">「いくつか比較されると思うんですけど、決める際に一番気になっているのはどんな部分ですか？」</div>
+      <div class="ff-int"><span class="lbl">意図：</span><span contenteditable="true">スクリプトのSTEP3（比較軸の共有）に入る前に保護者の優先軸を確認する。「先生の質」「費用」「通いやすさ」「実績」で優先度が異なる。この確認をせずに「授業料・授業のやり方・先生の3点で比較される方が多いです」と入ると、関心とズレた場合にオペレーター感が強く出る。</span></div>
+    </div>
+  </div>
+
+  <div class="ff-step">
+    <div class="ff-hd"><span class="ff-num">4</span><span contenteditable="true">タイミングと緊急度の確認 — アポの必然性を作る</span></div>
+    <div class="ff-card">
+      <div class="ff-q" contenteditable="true">「タイミング的にいつ頃から動き始めたいというイメージはお持ちですか？」</div>
+      <div class="ff-int"><span class="lbl">意図：</span><span contenteditable="true">タイムラインの確認。「すぐにでも」→緊急性高く即断しやすい。「まだ迷っている」→体験授業への誘導が有効。「〇月から」→逆算で「なら今月中に体験を」という提案が自然に作れる。</span></div>
+    </div>
+    <div class="ff-card">
+      <div class="ff-q" contenteditable="true">（受験生の場合）「今の時点で、お子さんの成績と志望校との距離感ってどのくらいあると感じていらっしゃいますか？」</div>
+      <div class="ff-int"><span class="lbl">意図：</span><span contenteditable="true">ギャップを保護者自身が言葉にすることで緊急感が上がる。ほとんどの場合、保護者自身が「だから早くしないといけない」という結論を自分で出す。ISはその背中を押すだけでいい。</span></div>
+    </div>
+  </div>
+
+  <hr>
+  <div class="sec" style="font-size:13px;margin-bottom:12px" contenteditable="true">ケース別「深掘りすべき事実」早見</div>
+  <div class="cards">
+    <div class="card"><h4 contenteditable="true">「学習習慣をつけたい」</h4><p contenteditable="true">誰が家で見ているか？親子で喧嘩になっているか？スマホ・ゲームとの奪い合いか？<br>→ 環境の問題か動機づけの問題かで提案軸が変わる。</p></div>
+    <div class="card"><h4 contenteditable="true">「中学受験させたい」</h4><p contenteditable="true">子ども本人は受験したいと言っているか？夫婦で意見は一致しているか？費用感の認識はあるか？<br>→ 親主導か子ども主導かで設計が変わる。</p></div>
+    <div class="card"><h4 contenteditable="true">「発達障害に対応できる先生を」</h4><p contenteditable="true">診断名はあるか？過去に断られた塾はあるか？どんな場面で困っているか？<br>→ 最初の声のトーンと「受け入れる姿勢」が全てを決める。</p></div>
+    <div class="card"><h4 contenteditable="true">「英検対策を」</h4><p contenteditable="true">試験日程はいつか？何級を目指しているか？受験目的か英語力向上目的か？<br>→ 緊急度によってアポへの誘導スピードを変える。</p></div>
+    <div class="card"><h4 contenteditable="true">「総合型選抜対策を」</h4><p contenteditable="true">志望大学・学部は決まっているか？内申・活動実績は？一般との並行受験を考えているか？<br>→「逃げ道型」か「積極選択型」かで設計が変わる。</p></div>
+    <div class="card"><h4 contenteditable="true">「部活との両立が難しくて」</h4><p contenteditable="true">部活はいつまで続くか？動ける曜日・時間は？子ども自身は塾に行く気があるか？<br>→ タイムラインとスケジュール提案をセットで。</p></div>
+  </div>
+
+  <div class="warn"><strong contenteditable="true">ISが陥りやすいFFの失敗パターン：</strong><br><span contenteditable="true">① 「きっかけ」を1往復で終わらせてすぐSTEP3（説明）に入る → オペレーター感の最大原因<br>② ヒアリング内容をまとめ返しせずに次の質問に移る → 「ちゃんと聞いてもらえていない」と感じさせる<br>③ インサイト仮説を「答え」だと思って先に言いに行く → 「決めつけられた」と感じて心が閉じる<br>④ 子どものニーズと保護者のニーズを混同したまま説明に入る → ズレた提案になりアポが取れない</span></div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+function showTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function showSub(id, btn) {
+  document.querySelectorAll('.spanel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.stab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+let editMode = false;
+function toggleEdit() {
+  editMode = !editMode;
+  const body = document.body;
+  const toggle = document.getElementById('editToggle');
+  const saveBtn = document.getElementById('saveBtn');
+  if (editMode) {
+    body.classList.add('edit-mode');
+    toggle.classList.add('active');
+    toggle.textContent = '✏️ 編集中';
+    saveBtn.classList.add('visible');
+  } else {
+    body.classList.remove('edit-mode');
+    toggle.classList.remove('active');
+    toggle.textContent = '✏️ 編集';
+    saveBtn.classList.remove('visible');
+  }
+}
+
+const KEY = 'is_customer_v2';
+function saveAll() {
+  const data = {};
+  document.querySelectorAll('[contenteditable="true"]').forEach((el, i) => { data['n'+i] = el.innerHTML; });
+  localStorage.setItem(KEY, JSON.stringify(data));
+  const badge = document.getElementById('savedBadge');
+  badge.classList.add('show');
+  setTimeout(() => badge.classList.remove('show'), 2500);
+}
+function loadSaved() {
+  const raw = localStorage.getItem(KEY);
+  if (!raw) return;
+  try {
+    const data = JSON.parse(raw);
+    document.querySelectorAll('[contenteditable="true"]').forEach((el, i) => { if (data['n'+i] !== undefined) el.innerHTML = data['n'+i]; });
+  } catch(e) {}
+}
+document.addEventListener('DOMContentLoaded', loadSaved);
+</script>
+</body>
+</html>
